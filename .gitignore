@@ -1,0 +1,10 @@
+.DS_Store
+.Rproj.user/
+.Rhistory
+.RData
+*.sra
+*.fastq
+*.fastq.gz
+*.zip
+*.bam
+*.sam

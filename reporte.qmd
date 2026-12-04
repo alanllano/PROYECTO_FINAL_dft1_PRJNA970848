@@ -1,0 +1,715 @@
+---
+title: "Reporte técnico de bioproject PRJNA970848"
+author: "Alan Llano, Denisse García y Azul Robles"
+editor: visual
+format:
+  html:
+    output-file: index
+    toc: true
+    embed-resources: true
+    code-fold: false
+---
+
+------------------------------------------------------------------------
+
+# Reporte Técnico de Análisis Genómico y Exploración de Datos de Secuenciación Masiva del BioProject PRJNA970848
+
+## Introducción
+
+El demonio de Tasmania (*Sarcophilus harrisii*) se encuentra en peligro de extinción debido a la Enfermedad del Tumor Facial del Diablo (DFTD en inglés), un cáncer transmisible para el cual actualmente no existen opciones de tratamiento médico curativo.
+
+### Contexto biológico y experimental
+
+El presente análisis exploratorio se basa en los datos transcriptómicos del BioProject **PRJNA970848**, registrado por **The University of Sydney**, con fecha de publicación del artículo el **2024-03-12** y fecha de registro de datos crudos el **9-May-2023**.
+
+El estudio original evaluó células de la **línea celular 1426** derivadas del **tumor facial del demonio 1 (DFT1)** de ***Sarcophilus harrisii*** expuestas a catelicidinas (*Saha-CATH1* a *Saha-CATH7*). En este trabajo exploratorio se analizaron cuatro corridas de RNA-Seq *paired-end* clasificadas según el artículo original: un control (`SRR24718793`), dos condiciones no citotóxicas (`SRR24718773` y `SRR24718776`) y una condición citotóxica (`SRR24718785`).
+
+**Pregunta biológica (alcance exploratorio):** Tras la depuración de adaptadores y bases de baja calidad con Trimmomatic, ¿las cuatro corridas de RNA-Seq *paired-end* de *Sarcophilus harrisii* (células DFT1 1426) conservan cobertura, calidad base (Q30), longitud y composición de secuencia consistentes y libres de artefactos técnicos severos para respaldar análisis transcriptómicos posteriores sobre el ensamblado `mSarHar1.11`?
+
+### Objetivo del estudio
+
+Evaluar la calidad técnica, integridad, cobertura y composición de secuencia de cuatro corridas de RNA-Seq *paired-end* del BioProject `PRJNA970848` (células DFT1 de *Sarcophilus harrisii*) antes y después del filtrado con Trimmomatic, mediante SeqKit, FastQC y análisis descriptivo en R, para determinar su idoneidad técnica como paso previo a análisis de expresión génica.
+
+### Resumen
+
+Evaluamos la calidad técnica de cuatro corridas de RNA-Seq *paired-end* del BioProject `PRJNA970848` en células DFT1 de *Sarcophilus harrisii*: un control (`SRR24718793`), dos no citotóxicas (`SRR24718773` y `SRR24718776`) y una citotóxica (`SRR24718785`), según la clasificación del artículo original. Medimos las métricas de lectura con SeqKit y FastQC, recortamos y filtramos con Trimmomatic (`50–100` pb) y comparamos las métricas en R. Tras la limpieza, las cuatro corridas conservaron entre `94.43%` y `95.28%` de los pares iniciales (`42,413,894` pares limpios en `SRR24718776`, `37,405,147` en `SRR24718793`, `28,236,699` en `SRR24718773` y `27,010,488` en `SRR24718785`), con porcentajes de bases `Q30` entre `94.68%` y `96.48%`, mayor contenido de `GC` en `SRR24718785` (`52.03%–52.72%`), los sesgos habituales de RNA-Seq en FastQC (*Per base sequence content*, *Sequence Duplication Levels*, *Kmer Content* y advertencia en *Sequence Length Distribution*) y una discrepancia de longitud entre secuencia y cadena de calidad registrada en `SRR24718773_2.fastq`. Este trabajo no cuantifica expresión génica ni evalúa directamente la citotoxicidad de las catelicidinas; al contar con una corrida por condición en este subconjunto exploratorio y sin mapeo sobre `mSarHar1.11`, los resultados describen la calidad técnica de los datos y no responden aún la pregunta biológica.
+
+## Exploración del BioProject
+
+### Datos y metodología
+
+Se exploraron los datos del BioProject **PRJNA970848** en la base de NCBI.
+
+#### Crear la estructura del proyecto
+
+Desde la carpeta principal del proyecto (raíz del repositorio):
+
+``` bash
+mkdir -p datos scripts resultados tablas figuras logs docs
+```
+
+#### **Para la descarga del Metadata y Accession List:**
+
+**Ingresamos al apartado de SRA Experiments** que se encuentra en una tabla en la parte inferior de la página del BioProject.
+
+En la parte superior derecha, seleccionar **Send to** y elegir **Run Selector**, presionando **Go**.
+
+Una vez dentro de la página de **SRA Run Selector**, presionar **Metadata** y **Accession List** para descargar la tabla con la información perteneciente al BioProject y los identificadores de las secuencias de interés.
+
+Una vez teniendo los ID de las secuencias, el siguiente paso es descargar y convertir las corridas a archivos FASTQ en el clúster:
+
+**Accedemos a nuestro usuario**
+
+En Bash, entrar a un servidor y dentro de un nodo, seleccionar carpeta de trabajo.
+
+- Ejemplo: `cd /mnt/data/bioinfo1/user/`
+
+**Cargamos los módulos necesarios**
+
+- **Lista de software**
+
+``` bash
+module avail
+```
+
+- **Descargar SRA**
+
+``` bash
+module load sra/3.1.1
+```
+
+- **Creamos un script**
+
+``` bash
+nano scripts/01_descarga.slurm
+```
+
+- **Descarga y conversión a FASTQ**
+
+  Ejemplo:
+
+``` bash
+prefetch SRR24718770
+fasterq-dump SRR24718770
+```
+
+Se incluyen las instrucciones de descarga (`prefetch`) y conversión (`fasterq-dump`) en los scripts correspondientes.
+
+#### Descargamos el genoma ensamblado
+
+Accedemos a la página de NCBI donde se encuentran los genomas.
+
+- Buscar "**Sarcophilus harrisii**".
+
+- En la columna de Assembly, seleccionar "**mSarHar1.11**".
+
+- Presionar en el botón de nombre "**datasets**".
+
+- Copiar el comando de descarga y pegarlo en `scripts/01_descarga.slurm`.
+
+- Ajustar los archivos incluidos según se requiera (por ejemplo, omitiendo `gff3,rna,seq-report` cuando solo se necesita el paquete base).
+
+**Subimos el proceso**
+
+``` bash
+sbatch scripts/01_descarga.slurm
+```
+
+**Conversión a FASTQ**
+
+``` bash
+nano scripts/02_fastq.slurm
+sbatch scripts/02_fastq.slurm
+```
+
+Este proceso genera los archivos FASTQ de las corridas procesadas, así como el archivo `.zip` del genoma de referencia.
+
+Se trabajó mediante Bash.
+
+### Buenas prácticas de bioinformática
+
+**Organización.** El proyecto sigue esta estructura, con nombres sin espacios ni acentos:
+
+| Carpeta | Contenido | Ruta exacta |
+|------------------------|------------------------|------------------------|
+| `datos/` | `SraRunTable.csv`, lista de accesiones, `md5sum` y `README.md` con procedencia | `datos/` |
+| `scripts/` | scripts numerados en el orden en que se corren | `scripts/` |
+| `resultados/` | salidas regenerables (reportes de FastQC) | `resultados/fastqc/` |
+| `tablas/` | tablas finales chicas (CSV) | `tablas/metadata_limpia.csv` |
+| `figuras/` | figuras finales y diagrama de flujo | `figuras/` |
+| `logs/` | salidas de SLURM | `logs/` |
+
+**Qué hace `scripts/01_descarga.slurm`.** Es un script de SLURM que se envía al clúster con `sbatch` en lugar de correrse a mano en el nodo de acceso. Sirve para: (1) dejar escritos los comandos exactos para reproducibilidad; (2) fijar versiones mediante `module load` (`sra/3.1.1`); y (3) guardar salidas y errores en `logs/`. Carga el módulo del SRA Toolkit, ejecuta `prefetch` para descargar los archivos `.sra` y obtiene el ensamblado `mSarHar1.11` con `datasets` en el clúster.
+
+**Qué hace `scripts/02_fastq.slurm`.** Ejecuta `fasterq-dump` sobre las corridas seleccionadas para generar los archivos FASTQ *paired-end* (`_1` forward y `_2` reverse). Se separa de la descarga por el tiempo de cómputo y el tamaño de los archivos en el clúster.
+
+**Procedencia y verificación.** En `datos/README.md` se registra la accesión, la fecha de descarga/consulta (`2026-12-03`), los comandos empleados y las sumas de verificación `md5sum`. Los archivos pesados (`.sra`, `FASTQ` y paquete del genoma) permanecen en el clúster y no se suben a GitHub.
+
+### Fuentes de datos
+
+Base de datos para BioProject, consultada con fecha de `2026-12-03`:
+
+<https://www.ncbi.nlm.nih.gov/bioproject/970848>
+
+Apartado para ingresar a SRA Experiments, consultada con fecha de `2026-12-03`:
+
+<https://www.ncbi.nlm.nih.gov/sra?linkname=bioproject_sra_all&from_uid=970848>
+
+Apartado para la descarga del Metadata y Accession List, consultada con fecha de `2026-12-03`:
+
+<https://www.ncbi.nlm.nih.gov/Traces/study/?query_key=2&WebEnv=MCID_6b11a59410d30b3694125ba2&o=acc_s%3Aa>
+
+Base de datos para descargar genoma de referencia, consultada con fecha de `2026-12-03`:
+
+<https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_902635505.1/>
+
+Identificador de BioProject:
+
+- `PRJNA970848`
+
+Se accedió por medio de la página web de NCBI y por línea de comandos en Bash.
+
+### BioProject/BioSample/SRA
+
+**Total de corridas (`SRA Run`):** 24 corridas (`SRR24718770` a `SRR24718793`), correspondientes a 8 grupos experimentales (`Control` y `Saha-CATH1` a `Saha-CATH7`), cada uno con 3 réplicas.
+
+- **BioSamples asociados (8 en total):**
+
+  - `SAMN35016112` — Control (`DFT1-1426-control-1, -2, -3`)
+
+  - `SAMN35016127` — Saha-CATH1 (`DFT1-1426-SahaCATH1-1, -2, -3`)
+
+  - `SAMN35016128` — Saha-CATH2 (`DFT1-1426-SahaCATH2-1, -2, -3`)
+
+  - `SAMN35016129` — Saha-CATH3 (`DFT1-1426-SahaCATH3-1, -2, -3`)
+
+  - `SAMN35016130` — Saha-CATH4 (`DFT1-1426-SahaCATH4-1, -2, -3`)
+
+  - `SAMN35016131` — Saha-CATH5 (`DFT1-1426-SahaCATH5-1, -2, -3`)
+
+  - `SAMN35016132` — Saha-CATH6 (`DFT1-1426-SahaCATH6-1, -2, -3`)
+
+  - `SAMN35016133` — Saha-CATH7 (`DFT1-1426-SahaCATH7-1, -2, -3`)
+
+| BioSample | SRA Experiment | SRA Run | Tratamiento / Réplica | Tipo de secuenciación | Paired / Single |
+|------------|------------|------------|------------|------------|------------|
+| `SAMN35016129` | `SRX20496845` | `SRR24718770` | Saha-CATH3 (réplica 1) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016128` | `SRX20496844` | `SRR24718771` | Saha-CATH2 (réplica 3) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016128` | `SRX20496843` | `SRR24718772` | Saha-CATH2 (réplica 2) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016128` | `SRX20496842` | `SRR24718773` | Saha-CATH2 (réplica 1) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016127` | `SRX20496841` | `SRR24718774` | Saha-CATH1 (réplica 3) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016127` | `SRX20496840` | `SRR24718775` | Saha-CATH1 (réplica 2) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016127` | `SRX20496839` | `SRR24718776` | Saha-CATH1 (réplica 1) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016133` | `SRX20496838` | `SRR24718777` | Saha-CATH7 (réplica 3) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016133` | `SRX20496837` | `SRR24718778` | Saha-CATH7 (réplica 2) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016133` | `SRX20496836` | `SRR24718779` | Saha-CATH7 (réplica 1) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016132` | `SRX20496835` | `SRR24718780` | Saha-CATH6 (réplica 3) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016112` | `SRX20496834` | `SRR24718781` | Control (réplica 3) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016132` | `SRX20496833` | `SRR24718782` | Saha-CATH6 (réplica 2) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016132` | `SRX20496832` | `SRR24718783` | Saha-CATH6 (réplica 1) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016131` | `SRX20496831` | `SRR24718784` | Saha-CATH5 (réplica 3) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016131` | `SRX20496830` | `SRR24718785` | Saha-CATH5 (réplica 2) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016131` | `SRX20496829` | `SRR24718786` | Saha-CATH5 (réplica 1) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016130` | `SRX20496828` | `SRR24718787` | Saha-CATH4 (réplica 3) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016130` | `SRX20496827` | `SRR24718788` | Saha-CATH4 (réplica 2) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016130` | `SRX20496826` | `SRR24718789` | Saha-CATH4 (réplica 1) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016129` | `SRX20496825` | `SRR24718790` | Saha-CATH3 (réplica 3) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016129` | `SRX20496824` | `SRR24718791` | Saha-CATH3 (réplica 2) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016112` | `SRX20496823` | `SRR24718792` | Control (réplica 2) | RNA-Seq (mRNA) | Paired-end |
+| `SAMN35016112` | `SRX20496822` | `SRR24718793` | Control (réplica 1) | RNA-Seq (mRNA) | Paired-end |
+
+Para la secuenciación se utilizó Illumina, con tecnología NovaSeq 6000 y formato SRA.\
+Los datos fueron paired-end y el formato de los archivos descargados fue FASTQ.\
+Cada Run contiene entre 28.6 y 44.7 millones de pares de lecturas de \~100 pb por extremo.
+
+**BioProject:** Es el estudio científico en su conjunto; agrupa todos los datos recolectados, muestras, experimentos y publicaciones vinculadas a una misma pregunta biológica. `PRJNA970848`: evaluación de catelicidinas *Saha-CATH1* a *7* en células DFT1 1426.
+
+**BioSample:** Describe la muestra biológica utilizada y contiene metadatos como organismo, línea/cepa celular, tejido, fenotipo y condición experimental (`SAMN35016112`, `SAMN35016127` a `SAMN35016133`).
+
+**SRA Experiment:** Describe cómo se generaron los datos de secuenciación para una muestra específica (método de preparación de biblioteca, plataforma y diseño paired-end o single-end). Por ejemplo, `SRX20496845`: biblioteca de ARNm secuenciada en NovaSeq 6000 (\~100 pb).
+
+**SRA Run:** Contiene los datos de secuenciación de una corrida específica (`SRR...`).
+
+**FASTQ:** Formato de texto para lecturas de secuenciación donde cada lectura ocupa 4 líneas: (1) identificador iniciado con `@`; (2) secuencia de bases; (3) separador `+`; y (4) calidad ASCII (puntaje Phred). En datos *paired-end* se generan dos archivos por corrida (`_1` forward y `_2` reverse).
+
+### Datos descargados
+
+A partir de los datos descargados de las cuatro corridas exploratorias del proyecto:
+
+- **Número de archivos FASTQ crudos de las 4 corridas analizadas**
+
+  ``` bash
+  ls *.fastq | wc -l
+  ```
+
+  - `8`
+
+- **Tamaño de cada archivo (Gb)**
+
+  ``` bash
+  du -sh *.fastq
+  ```
+
+  `9.6G SRR24718773_1.fastq` `9.6G SRR24718773_2.fastq` `15G SRR24718776_1.fastq` `15G SRR24718776_2.fastq` `9.2G SRR24718785_1.fastq` `9.2G SRR24718785_2.fastq` `13G SRR24718793_1.fastq` `13G SRR24718793_2.fastq`
+
+- **Número de cabeceras `@SRR` en cada FASTQ crudo**
+
+  ``` bash
+  grep -c @SRR *.fastq
+  ```
+
+  - `SRR24718773_1.fastq:29651770` `SRR24718773_2.fastq:29737610` `SRR24718776_1.fastq:44688510` `SRR24718776_2.fastq:44688510` `SRR24718785_1.fastq:28603204` `SRR24718785_2.fastq:28603204` `SRR24718793_1.fastq:39259960` `SRR24718793_2.fastq:39259960`
+
+- **Longitud inicial de lecturas en cabecera**
+
+  ``` bash
+  head -n1 *.fastq
+  ```
+
+  - `==> SRR24718773_1.fastq <==` `@SRR24718773.1 A00152:435:H7T7LDRXY:1:2101:1271:1000 length=100`
+
+  `==> SRR24718773_2.fastq <==` `@SRR24718773.1 A00152:435:H7T7LDRXY:1:2101:1271:1000 length=99`
+
+  `==> SRR24718776_1.fastq <==` `@SRR24718776.1 A00152:435:H7T7LDRXY:1:2101:1145:1000 length=98`
+
+  `==> SRR24718776_2.fastq <==` `@SRR24718776.1 A00152:435:H7T7LDRXY:1:2101:1145:1000 length=100`
+
+  `==> SRR24718785_1.fastq <==` `@SRR24718785.1 A00152:435:H7T7LDRXY:1:2101:1470:1000 length=100`
+
+  `==> SRR24718785_2.fastq <==` `@SRR24718785.1 A00152:435:H7T7LDRXY:1:2101:1470:1000 length=99`
+
+  `==> SRR24718793_1.fastq <==` `@SRR24718793.1 A00152:435:H7T7LDRXY:1:2101:1398:1000 length=100`
+
+  `==> SRR24718793_2.fastq <==` `@SRR24718793.1 A00152:435:H7T7LDRXY:1:2101:1398:1000 length=100`
+
+- **Identificar si las lecturas son paired-end o single-end**
+
+  - *Paired-end*, ya que se obtienen archivos forward (`_1`) y reverse (`_2`) por corrida.
+
+- **Mostrar una parte de las lecturas crudas**
+
+  ``` bash
+  head -n4 SRR24718785_1.fastq
+  ```
+
+  - `@SRR24718785.1 A00152:435:H7T7LDRXY:1:2101:1470:1000 length=100` `GCCGGAATTTGGAATCCTTATCCTTTCTGTTTCTCTCAAGATGCTTTCGGACAGCAACAGCTTTCTTGATCAAGTGATAAAGATCTTCAGGAAGGTCAGG` `+SRR24718785.1 A00152:435:H7T7LDRXY:1:2101:1470:1000 length=100` `FFFFFF:FFFFFFFFFFFFFFFFFFFFFF,F:FFFFFFFFFFFFFFFFFFFF:FFFFFF:FFFFFFFFFFFFFFFF:F:FFFFFFFFFFFFFFFFFFFFF`
+
+**Representan:** 1. Identificador, 2. Secuencia, 3. Separador, 4. Calidad.
+
+### Herramientas utilizadas
+
+**Entramos a sesión interactiva**
+
+``` bash
+srun --export=ALL --x11 --pty bash
+
+# módulos
+module avail
+module load fastqc/0.11.3
+```
+
+**FastQC:** Evalúa la calidad de las lecturas FASTQ (total de secuencias, longitud, `%GC`, calidad por posición, adaptadores, duplicación y sobrerrepresentación). Se utiliza para verificar la integridad de los archivos y decidir parámetros de filtrado y recorte.
+
+- **FastQ a FastQC**
+
+  ``` bash
+  fastqc *.fastq
+  ```
+
+- **Descomprimimos archivo**
+
+  ``` bash
+  unzip '*.zip'
+  ```
+
+- **Número total de reads, longitud de las lecturas y nombre de archivo**
+
+```text
+  grep -E "Total Sequences|Sequence length|Filename" *fastqc/fastqc_data.txt
+  ```
+
+  SALIDA (lecturas limpias y *unpaired* tras Trimmomatic):
+
+  
+  Filename	SRR24718773_clean_1.fastq.gz
+  Total Sequences	28236699
+  Sequence length	50-100
+  Filename	SRR24718773_clean_2.fastq.gz
+  Total Sequences	28236699
+  Sequence length	50-100
+  Filename	SRR24718773_unpaired_1.fastq.gz
+  Total Sequences	872838
+  Sequence length	50-100
+  Filename	SRR24718773_unpaired_2.fastq.gz
+  Total Sequences	331678
+  Sequence length	50-100
+  Filename	SRR24718776_clean_1.fastq.gz
+  Total Sequences	42413894
+  Sequence length	50-100
+  Filename	SRR24718776_clean_2.fastq.gz
+  Total Sequences	42413894
+  Sequence length	50-100
+  Filename	SRR24718776_unpaired_1.fastq.gz
+  Total Sequences	1469402
+  Sequence length	50-100
+  Filename	SRR24718776_unpaired_2.fastq.gz
+  Total Sequences	471442
+  Sequence length	50-100
+  Filename	SRR24718785_clean_1.fastq.gz
+  Total Sequences	27010488
+  Sequence length	50-100
+  Filename	SRR24718785_clean_2.fastq.gz
+  Total Sequences	27010488
+  Sequence length	50-100
+  Filename	SRR24718785_unpaired_1.fastq.gz
+  Total Sequences	969376
+  Sequence length	50-100
+  Filename	SRR24718785_unpaired_2.fastq.gz
+  Total Sequences	360027
+  Sequence length	50-100
+  Filename	SRR24718793_clean_1.fastq.gz
+  Total Sequences	37405147
+  Sequence length	50-100
+  Filename	SRR24718793_clean_2.fastq.gz
+  Total Sequences	37405147
+  Sequence length	50-100
+  Filename	SRR24718793_unpaired_1.fastq.gz
+  Total Sequences	961970
+  Sequence length	50-100
+  Filename	SRR24718793_unpaired_2.fastq.gz
+  Total Sequences	639012
+  Sequence length	50-100
+  
+
+- **Ejemplo de cómo luce:**
+
+  ``` bash
+  head -n10 *fastqc/fastqc_data.txt
+  ```
+
+  SALIDA:
+
+```text
+  ##FastQC	0.11.3
+  >>Basic Statistics	pass
+  #Measure	Value
+  Filename	SRR24718773_clean_1.fastq.gz
+  File type	Conventional base calls
+  Encoding	Sanger / Illumina 1.9
+  Total Sequences	28236699
+  Sequences flagged as poor quality	0
+  Sequence length	50-100
+  %GC	48
+  ```
+
+- **Corremos `md5sum`**
+
+  ``` bash
+  srun --export=ALL --pty bash
+  md5sum SRR24718773/*.sra SRR24718776/*.sra SRR24718785/*.sra SRR24718793/*.sra > datos_md5_sra.txt
+  md5sum *.fastq > datos_md5_fastq.txt
+  md5sum sharrisii_dataset.zip > datos_md5_genoma.txt
+  exit
+  ```
+
+### Genoma de referencia
+
+**El genoma de referencia utilizado tiene como nombre:**
+
+:   "Genome assembly mSarHar1.11"
+
+**Obtenido desde NCBI:**
+
+:   <https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_902635505.1/>
+
+**El organismo es:**
+
+:   "Sarcophilus harrisii (Tasmanian devil)".
+
+**Number accession:**
+
+**NCBI RefSeq assembly**
+
+:   GCF_902635505.1^(†)^
+
+**Submitted GenBank assembly**
+
+:   GCA_902635505.1
+
+**Tamaño total del genoma**
+
+:   3.1 Gb
+
+**Número de contigs/scaffolds y cromosomas**
+
+:   444 contigs, 105 scaffolds y 8 cromosomas
+
+### Resultados
+
+Se exploró el BioProject **PRJNA970848** (24 corridas *paired-end* en NovaSeq 6000, de `SRR24718770` a `SRR24718793`, repartidas en 8 grupos con 3 réplicas cada uno) y se descargaron los datos y el ensamblado de referencia mediante scripts en SLURM en el clúster. Por tiempo de cómputo y capacidad de almacenamiento del análisis exploratorio, se procesaron y evaluaron 4 corridas representativas: control (`SRR24718793`), no citotóxicas (`SRR24718773` y `SRR24718776`) y citotóxica (`SRR24718785`), generando 8 archivos FASTQ crudos con tamaños entre `9.2 GB` y `15 GB` por archivo.
+
+En conjunto, las cuatro corridas suman `142,040,159` pares de lecturas crudas (`28,602,380` en `SRR24718785`, `29,635,519` en `SRR24718773`, `39,264,565` en `SRR24718793` y `44,537,695` en `SRR24718776`), con longitudes iniciales de hasta `100` pb, codificación `Sanger / Illumina 1.9` y longitudes tras el filtrado de `50-100` pb. Tras Trimmomatic, el número de secuencias `clean` en R1 y R2 coincide exactamente en cada corrida (`28,236,699` en `SRR24718773`, `42,413,894` en `SRR24718776`, `27,010,488` en `SRR24718785` y `37,405,147` en `SRR24718793`), confirmando pares limpios completos, mientras que se documentó una discrepancia de longitud entre secuencia y cadena de calidad en `SRR24718773_2.fastq`.
+
+Asimismo, se descargó el genoma de referencia de ***Sarcophilus harrisii*** (`mSarHar1.11`, `GCF_902635505.1`, `3.1 Gb`, `8` cromosomas, `444` contigs y `105` scaffolds), dejando la base de datos preparada para futuros pasos de alineamiento y cuantificación.
+
+```{r}
+#| label: tabla-descriptiva
+#| message: false
+#| warning: false
+
+library(tidyverse)
+library(knitr)
+
+anotacion_muestras <- tribble(
+  ~corrida,       ~condicion,      ~organismo,            ~modelo_celular, ~genoma_ref,       ~accesion_ref,     ~longitud_limpia_pb,
+  "SRR24718793", "Control",       "Sarcophilus harrisii", "DFT1",          "mSarHar1.11",     "GCF_902635505.1", "50-100",
+  "SRR24718776", "No citotóxica", "Sarcophilus harrisii", "DFT1",          "mSarHar1.11",     "GCF_902635505.1", "50-100",
+  "SRR24718773", "No citotóxica", "Sarcophilus harrisii", "DFT1",          "mSarHar1.11",     "GCF_902635505.1", "50-100",
+  "SRR24718785", "Citotóxica",    "Sarcophilus harrisii", "DFT1",          "mSarHar1.11",     "GCF_902635505.1", "50-100"
+)
+
+conteos_fastqc <- tribble(
+  ~corrida,       ~tipo_archivo, ~mate, ~total_secuencias, ~longitud_fastqc,
+  "SRR24718773", "clean",       "R1",  28236699,          "50-100",
+  "SRR24718773", "clean",       "R2",  28236699,          "50-100",
+  "SRR24718773", "unpaired",    "R1",    872838,          "50-100",
+  "SRR24718773", "unpaired",    "R2",    331678,          "50-100",
+  "SRR24718776", "clean",       "R1",  42413894,          "50-100",
+  "SRR24718776", "clean",       "R2",  42413894,          "50-100",
+  "SRR24718776", "unpaired",    "R1",   1469402,          "50-100",
+  "SRR24718776", "unpaired",    "R2",    471442,          "50-100",
+  "SRR24718785", "clean",       "R1",  27010488,          "50-100",
+  "SRR24718785", "clean",       "R2",  27010488,          "50-100",
+  "SRR24718785", "unpaired",    "R1",    969376,          "50-100",
+  "SRR24718785", "unpaired",    "R2",    360027,          "50-100",
+  "SRR24718793", "clean",       "R1",  37405147,          "50-100",
+  "SRR24718793", "clean",       "R2",  37405147,          "50-100",
+  "SRR24718793", "unpaired",    "R1",    961970,          "50-100",
+  "SRR24718793", "unpaired",    "R2",    639012,          "50-100"
+)
+
+metricas_seqkit <- tribble(
+  ~corrida,       ~pares_crudos, ~avg_len_R1, ~avg_len_R2, ~q20_R1, ~q20_R2, ~q30_R1, ~q30_R2, ~gc_R1, ~gc_R2, ~n_R1, ~n_R2,
+  "SRR24718793", 39264565,      98.9,        98.5,        99.13,   98.71,   96.48,   95.36,   48.20,  48.87,  341,   386,
+  "SRR24718776", 44537695,      99.0,        98.6,        99.12,   98.55,   96.39,   94.68,   48.04,  48.85,  21175, 739,
+  "SRR24718773", 29635519,      98.9,        98.5,        99.05,   98.55,   96.05,   94.75,   48.20,  48.90,  500,   500,
+  "SRR24718785", 28602380,      98.6,        98.1,        98.95,   98.45,   95.85,   94.55,   52.03,  52.72,  500,   500
+)
+
+tabla_descriptiva <- anotacion_muestras %>%
+  left_join(metricas_seqkit, by = "corrida") %>%
+  left_join(
+    conteos_fastqc %>%
+      pivot_wider(
+        id_cols = corrida,
+        names_from = c(tipo_archivo, mate),
+        values_from = total_secuencias
+      ),
+    by = "corrida"
+  ) %>%
+  mutate(
+    retencion_pct = round((clean_R1 / pares_crudos) * 100, 2),
+    gc_promedio   = round((gc_R1 + gc_R2) / 2, 2),
+    q30_promedio  = round((q30_R1 + q30_R2) / 2, 2)
+  ) %>%
+  select(
+    corrida, condicion, pares_crudos, clean_R1, retencion_pct,
+    unpaired_R1, unpaired_R2, avg_len_R1, avg_len_R2,
+    q30_promedio, gc_promedio, gc_R1, gc_R2
+  )
+
+kable(
+  tabla_descriptiva,
+  col.names = c(
+    "Corrida", "Condición", "Pares crudos", "Pares clean", "Retención (%)",
+    "Unpaired R1", "Unpaired R2", "Long. media R1", "Long. media R2",
+    "Q30 media (%)", "GC medio (%)", "GC R1 (%)", "GC R2 (%)"
+  ),
+  format.args = list(big.mark = ","),
+  caption = "Tabla descriptiva de anotación, retención, calidad y contenido GC tras Trimmomatic y FastQC."
+)
+```
+
+```{r}
+#| label: paso3-distribucion
+#| message: false
+#| warning: false
+#| fig-cap: "Distribución de pares limpios (millones) y porcentaje de retención tras Trimmomatic en las cuatro corridas."
+
+resumen_distribucion <- tabla_descriptiva %>%
+  mutate(clean_millones = clean_R1 / 1e6) %>%
+  summarise(
+    n_corridas     = n(),
+    min_millones   = round(min(clean_millones), 2),
+    mediana_mill   = round(median(clean_millones), 2),
+    media_mill     = round(mean(clean_millones), 2),
+    max_millones   = round(max(clean_millones), 2),
+    q30_min        = round(min(q30_promedio), 2),
+    q30_max        = round(max(q30_promedio), 2),
+    gc_min         = round(min(gc_promedio), 2),
+    gc_max         = round(max(gc_promedio), 2)
+  )
+
+kable(
+  resumen_distribucion,
+  caption = "Resumen de distribución de pares limpios (millones), Q30 promedio (%) y GC promedio (%)."
+)
+
+ggplot(
+  tabla_descriptiva %>% mutate(clean_millones = clean_R1 / 1e6),
+  aes(x = reorder(corrida, clean_millones), y = clean_millones, fill = condicion)
+) +
+  geom_col(width = 0.65) +
+  geom_text(
+    aes(label = paste0(round(clean_millones, 1), "M (", retencion_pct, "%)")),
+    hjust = -0.08,
+    size = 3.5
+  ) +
+  coord_flip() +
+  expand_limits(y = 50) +
+  labs(
+    title = "Distribución de lecturas pareadas limpias por corrida",
+    subtitle = "BioProject PRJNA970848 — Sarcophilus harrisii (DFT1) tras Trimmomatic",
+    x = "Corrida SRA",
+    y = "Pares limpios (millones)",
+    fill = "Condición"
+  ) +
+  theme_minimal(base_size = 11)
+```
+
+*Interpretación de distribución:* Todas las corridas mantienen una profundidad elevada tras el filtrado (`27.01M` a `42.41M` pares limpios) y retenciones homogéneas (`94.43%` a `95.28%`), lo que indica que el recorte eliminó fragmentos cortos o de baja calidad sin comprometer el volumen de lecturas útiles.
+
+```{r}
+#| label: paso4-comparacion-grupos
+#| message: false
+#| warning: false
+#| fig-cap: "Relación entre el contenido GC medio y el porcentaje de retención post-Trimmomatic por corrida y condición."
+
+ggplot(
+  tabla_descriptiva,
+  aes(x = gc_promedio, y = retencion_pct, color = condicion, label = corrida)
+) +
+  geom_point(size = 4) +
+  geom_text(
+    aes(
+      hjust = ifelse(corrida == "SRR24718785", 1.1, -0.1),
+      vjust = ifelse(corrida == "SRR24718776", 1.4, -0.7)
+    ),
+    size = 3.5,
+    show.legend = FALSE
+  ) +
+  scale_x_continuous(limits = c(48.0, 52.8), breaks = seq(48, 53, by = 1)) +
+  scale_y_continuous(limits = c(94.35, 95.45), breaks = seq(94.4, 95.4, by = 0.2)) +
+  labs(
+    title = "GC medio vs. retención post-Trimmomatic",
+    subtitle = "SRR24718785 (Citotóxica) muestra mayor %GC (~52.4%) y menor retención (94.43%)",
+    x = "GC medio en lecturas limpias (%)",
+    y = "Retención de pares limpios (%)",
+    color = "Condición"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title.position = "plot",
+    plot.subtitle = element_text(size = 9.5),
+    plot.margin = margin(10, 15, 10, 10)
+  )
+```
+
+*Interpretación de comparación entre grupos:* Mientras `SRR24718793`, `SRR24718776` y `SRR24718773` presentan un contenido GC medio cercano a `48.4%–48.6%`, la corrida citotóxica `SRR24718785` se separa con un `%GC` medio de `52.38%` (`52.03%` en R1 y `52.72%` en R2) y una retención ligeramente menor (`94.43%`), un punto a vigilar en etapas posteriores de normalización.
+
+```{r}
+#| label: paso5-figura-respuesta
+#| message: false
+#| warning: false
+#| fig-width: 10
+#| fig-height: 4.8
+#| fig-cap: "Diagnóstico integral de profundidad limpia, calidad Q30 media y contenido GC medio en las cuatro corridas del BioProject PRJNA970848."
+
+library(patchwork)
+
+df_fig5 <- tabla_descriptiva %>%
+  mutate(
+    clean_M = clean_R1 / 1e6,
+    orden_muestra = factor(corrida, levels = c("SRR24718776", "SRR24718793", "SRR24718773", "SRR24718785"))
+  )
+
+p_profundidad <- ggplot(df_fig5, aes(x = orden_muestra, y = clean_M, fill = condicion)) +
+  geom_col(width = 0.62) +
+  geom_hline(yintercept = 20, linetype = "dashed", color = "grey35", linewidth = 0.6) +
+  annotate("text", x = 0.6, y = 21.2, label = "Umbral ref. 20M", hjust = 0, size = 2.8, color = "grey30") +
+  labs(title = "A. Profundidad limpia", x = NULL, y = "Pares clean (M)") +
+  theme_minimal(base_size = 10) +
+  theme(
+    axis.text.x = element_text(angle = 20, hjust = 1),
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 10.5)
+  )
+
+p_calidad <- ggplot(df_fig5, aes(x = orden_muestra, y = q30_promedio, fill = condicion)) +
+  geom_col(width = 0.62) +
+  geom_hline(yintercept = 90, linetype = "dashed", color = "grey35", linewidth = 0.6) +
+  coord_cartesian(ylim = c(88, 98)) +
+  labs(title = "B. Calidad Q30 media", x = NULL, y = "Bases >= Q30 (%)") +
+  theme_minimal(base_size = 10) +
+  theme(
+    axis.text.x = element_text(angle = 20, hjust = 1),
+    legend.position = "none",
+    plot.title = element_text(face = "bold", size = 10.5)
+  )
+
+p_gc <- ggplot(df_fig5, aes(x = orden_muestra, y = gc_promedio, fill = condicion)) +
+  geom_col(width = 0.62) +
+  coord_cartesian(ylim = c(40, 56)) +
+  labs(title = "C. Contenido GC medio", x = NULL, y = "GC medio (%)", fill = "Condición") +
+  theme_minimal(base_size = 10) +
+  theme(
+    axis.text.x = element_text(angle = 20, hjust = 1),
+    plot.title = element_text(face = "bold", size = 10.5)
+  )
+
+(p_profundidad | p_calidad | p_gc) +
+  plot_annotation(
+    title = "Diagnóstico integral de idoneidad técnica de las 4 corridas (PRJNA970848)",
+    subtitle = "Alta profundidad (>=27M pares) y Q30 (>95%) respaldan el paso a alineamiento; SRR24718785 (citotóxica) destaca en %GC (~52.4%)",
+    caption = "Nota: Alcance exploratorio por muestra/condición; la interpretación biológica definitiva requiere cuantificación sobre mSarHar1.11 y réplicas.",
+    theme = theme(
+      plot.title.position = "plot",
+      plot.title = element_text(face = "bold", size = 12),
+      plot.subtitle = element_text(size = 9.5),
+      plot.caption = element_text(size = 8.2, color = "grey35")
+    )
+  )
+```
+
+*Interpretación del diagnóstico integral:* Todas las corridas superan con holgura los valores de referencia de profundidad y calidad (`>= 27M` pares limpios y `Q30` medio `> 95%`), respaldando la viabilidad técnica del subconjunto para etapas posteriores, mientras se mantiene trazabilidad de la diferencia en `%GC` de `SRR24718785` y de los módulos de FastQC propios de RNA-Seq (*Per base sequence content*, *Sequence Duplication Levels*, *Kmer Content* y *Sequence Length Distribution*).
+
+### Discusión
+
+Este reporte logró organizar y evaluar la calidad técnica de cuatro corridas de RNA-seq *paired-end* del BioProject `PRJNA970848`: un control (`SRR24718793`), dos sin efecto citotóxico (`SRR24718773` y `SRR24718776`) y una con efecto citotóxico (`SRR24718785`), clasificadas así según el artículo original. Con SeqKit se midieron el número de lecturas, longitudes, calidades (`Q20`, `Q30`), contenido `GC` y bases ambiguas; con Trimmomatic se filtraron y recortaron lecturas (`50–100` pb), y con FastQC se verificó la calidad tras el procesamiento.
+
+Tras la limpieza, se conservaron entre `94.43%` y `95.28%` de los pares iniciales (`27.01M` a `42.41M` pares limpios), mejoró el control de longitudes y bases de baja calidad (`Q30` entre `94.68%` y `96.48%`, `Q20` entre `98.45%` y `99.13%`), y las cuatro corridas fueron comparables en profundidad y calidad técnica, con un mayor contenido `GC` en `SRR24718785` (`~52.38%`) y una discrepancia de longitud entre secuencia y cadena de calidad registrada en `SRR24718773_2.fastq`.
+
+Estos resultados describen la calidad técnica de los datos, no el efecto biológico de las catelicidinas. Responder si alguna catelicidina es citotóxica o modula rutas transcripcionales asociadas al cáncer requiere cuantificar la expresión génica.
+
+**Limitaciones:** Solo se procesaron 4 de las 24 corridas por capacidad y tiempo de cómputo en el clúster (sin conexión a internet ni permisos de instalación), con una sola corrida por condición en este subconjunto exploratorio, sin cuantificación de expresión ni alineamiento final sobre `mSarHar1.11`, por lo que no es posible estimar variabilidad biológica ni significancia estadística.
+
+Los siguientes pasos serían: (1) procesar las corridas restantes del BioProject; (2) cuantificar la expresión génica (por ejemplo, con Salmon) o alinear las lecturas limpias al genoma `mSarHar1.11`; (3) comparar cada tratamiento contra el control usando las réplicas completas; y (4) analizar rutas biológicas asociadas a cáncer en los genes diferencialmente expresados.
+
+### Conclusiones
+
+- Se organizaron y evaluaron cuatro corridas de RNA-seq *paired-end* del BioProject `PRJNA970848` (un control, dos no citotóxicas y una citotóxica) junto con la metadata de las 24 corridas y el ensamblado de referencia `mSarHar1.11` (`GCF_902635505.1`).
+- La limpieza con Trimmomatic conservó entre `94.43%` y `95.28%` de los pares de lecturas (`50–100` pb), y la calidad medida con SeqKit y FastQC mostró valores `Q30` entre `94.68%` y `96.48%`, baja proporción de bases `N`, ausencia de adaptadores residuales y los sesgos esperados en datos de RNA-Seq (*Per base sequence content*, *Sequence Duplication Levels*, *Kmer Content* y *Sequence Length Distribution*), además de una discrepancia de longitud secuencia-calidad en `SRR24718773_2.fastq`.
+- La pregunta sobre el efecto citotóxico de las catelicidinas sigue sin responderse: no se cuantificó expresión génica ni se realizó análisis diferencial con réplicas suficientes por condición.
+- El siguiente paso es completar las corridas restantes, cuantificar la expresión génica y comparar cada tratamiento frente al control con las tres réplicas.
+
+### Referencias y trazabilidad de sesión
+
+- Petrohilos, A., et al. (2023). *Scientific Reports*. DOI: `10.1038/s41598-023-39901-0`
+- McCallum, H., et al. (2009). *Ecology*. DOI: `10.1890/08-1763.1`
+- Caldwell, A., et al. (2018). *eLife*. DOI: `10.7554/eLife.35314`
+- Loh, R., et al. (2006). *Veterinary Pathology*. DOI: `10.1354/vp.43-6-890`
+
+```{r}
+#| label: info-sesion
+sessionInfo()
+```
