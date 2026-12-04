@@ -38,7 +38,6 @@ Evaluamos la calidad técnica de cuatro corridas de RNA-Seq *paired-end* del Bio
 
 ### Datos y metodología
 
-
 Se exploraron los datos del BioProject **PRJNA970848** en la base de NCBI.
 
 #### Crear la estructura del proyecto
@@ -95,12 +94,12 @@ fasterq-dump SRR24718770
 ```
 
 Se incluyen las instrucciones de descarga (`prefetch`) y conversión (`fasterq-dump`) en los scripts correspondientes.
+
 ### Diagrama de flujo
 
 ![Diagrama de flujo del proyecto PRJNA970848](figuras/flujo_trabajo_prjNA970848.png)
 
-El flujo resume la obtención de metadatos y lecturas de `PRJNA970848` desde NCBI, la descarga mediante `prefetch` y `fasterq-dump` (Bash/Slurm), el cálculo de métricas iniciales con `SeqKit stats`, el filtrado/limpieza pareada con `Trimmomatic (PE)`, la verificación post-limpieza con `SeqKit stats` y `FastQC`, y la síntesis de tablas y figuras en R (`tidyverse` y `ggplot2`).
-#### Descargamos el genoma ensamblado
+El flujo resume la obtención de metadatos y lecturas de `PRJNA970848` desde NCBI, la descarga mediante `prefetch` y `fasterq-dump` (Bash/Slurm), el cálculo de métricas iniciales con `SeqKit stats`, el filtrado/limpieza pareada con `Trimmomatic (PE)`, la verificación post-limpieza con `SeqKit stats` y `FastQC`, y la síntesis de tablas y figuras en R (`tidyverse` y `ggplot2`). \#### Descargamos el genoma ensamblado
 
 Accedemos a la página de NCBI donde se encuentran los genomas.
 
@@ -329,62 +328,13 @@ module load fastqc/0.11.3
 
 - **Número total de reads, longitud de las lecturas y nombre de archivo**
 
-```text
+``` text
   grep -E "Total Sequences|Sequence length|Filename" *fastqc/fastqc_data.txt
-  ```
+```
 
-  SALIDA (lecturas limpias y *unpaired* tras Trimmomatic):
+SALIDA (lecturas limpias y *unpaired* tras Trimmomatic):
 
-  
-  Filename	SRR24718773_clean_1.fastq.gz
-  Total Sequences	28236699
-  Sequence length	50-100
-  Filename	SRR24718773_clean_2.fastq.gz
-  Total Sequences	28236699
-  Sequence length	50-100
-  Filename	SRR24718773_unpaired_1.fastq.gz
-  Total Sequences	872838
-  Sequence length	50-100
-  Filename	SRR24718773_unpaired_2.fastq.gz
-  Total Sequences	331678
-  Sequence length	50-100
-  Filename	SRR24718776_clean_1.fastq.gz
-  Total Sequences	42413894
-  Sequence length	50-100
-  Filename	SRR24718776_clean_2.fastq.gz
-  Total Sequences	42413894
-  Sequence length	50-100
-  Filename	SRR24718776_unpaired_1.fastq.gz
-  Total Sequences	1469402
-  Sequence length	50-100
-  Filename	SRR24718776_unpaired_2.fastq.gz
-  Total Sequences	471442
-  Sequence length	50-100
-  Filename	SRR24718785_clean_1.fastq.gz
-  Total Sequences	27010488
-  Sequence length	50-100
-  Filename	SRR24718785_clean_2.fastq.gz
-  Total Sequences	27010488
-  Sequence length	50-100
-  Filename	SRR24718785_unpaired_1.fastq.gz
-  Total Sequences	969376
-  Sequence length	50-100
-  Filename	SRR24718785_unpaired_2.fastq.gz
-  Total Sequences	360027
-  Sequence length	50-100
-  Filename	SRR24718793_clean_1.fastq.gz
-  Total Sequences	37405147
-  Sequence length	50-100
-  Filename	SRR24718793_clean_2.fastq.gz
-  Total Sequences	37405147
-  Sequence length	50-100
-  Filename	SRR24718793_unpaired_1.fastq.gz
-  Total Sequences	961970
-  Sequence length	50-100
-  Filename	SRR24718793_unpaired_2.fastq.gz
-  Total Sequences	639012
-  Sequence length	50-100
-  
+Filename SRR24718773_clean_1.fastq.gz Total Sequences 28236699 Sequence length 50-100 Filename SRR24718773_clean_2.fastq.gz Total Sequences 28236699 Sequence length 50-100 Filename SRR24718773_unpaired_1.fastq.gz Total Sequences 872838 Sequence length 50-100 Filename SRR24718773_unpaired_2.fastq.gz Total Sequences 331678 Sequence length 50-100 Filename SRR24718776_clean_1.fastq.gz Total Sequences 42413894 Sequence length 50-100 Filename SRR24718776_clean_2.fastq.gz Total Sequences 42413894 Sequence length 50-100 Filename SRR24718776_unpaired_1.fastq.gz Total Sequences 1469402 Sequence length 50-100 Filename SRR24718776_unpaired_2.fastq.gz Total Sequences 471442 Sequence length 50-100 Filename SRR24718785_clean_1.fastq.gz Total Sequences 27010488 Sequence length 50-100 Filename SRR24718785_clean_2.fastq.gz Total Sequences 27010488 Sequence length 50-100 Filename SRR24718785_unpaired_1.fastq.gz Total Sequences 969376 Sequence length 50-100 Filename SRR24718785_unpaired_2.fastq.gz Total Sequences 360027 Sequence length 50-100 Filename SRR24718793_clean_1.fastq.gz Total Sequences 37405147 Sequence length 50-100 Filename SRR24718793_clean_2.fastq.gz Total Sequences 37405147 Sequence length 50-100 Filename SRR24718793_unpaired_1.fastq.gz Total Sequences 961970 Sequence length 50-100 Filename SRR24718793_unpaired_2.fastq.gz Total Sequences 639012 Sequence length 50-100
 
 - **Ejemplo de cómo luce:**
 
@@ -394,18 +344,18 @@ module load fastqc/0.11.3
 
   SALIDA:
 
-```text
-  ##FastQC	0.11.3
-  >>Basic Statistics	pass
-  #Measure	Value
-  Filename	SRR24718773_clean_1.fastq.gz
-  File type	Conventional base calls
-  Encoding	Sanger / Illumina 1.9
-  Total Sequences	28236699
-  Sequences flagged as poor quality	0
-  Sequence length	50-100
-  %GC	48
-  ```
+``` text
+  ##FastQC  0.11.3
+  >>Basic Statistics    pass
+  #Measure  Value
+  Filename  SRR24718773_clean_1.fastq.gz
+  File type Conventional base calls
+  Encoding  Sanger / Illumina 1.9
+  Total Sequences   28236699
+  Sequences flagged as poor quality 0
+  Sequence length   50-100
+  %GC   48
+```
 
 - **Corremos `md5sum`**
 
