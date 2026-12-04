@@ -135,7 +135,7 @@ Se trabajó mediante Bash.
 **Organización.** El proyecto sigue esta estructura, con nombres sin espacios ni acentos:
 
 | Carpeta | Contenido | Ruta exacta |
-|------------------------|------------------------|------------------------|
+|----|----|----|
 | `datos/` | `SraRunTable.csv`, lista de accesiones, `md5sum` y `README.md` con procedencia | `datos/` |
 | `scripts/` | scripts numerados en el orden en que se corren | `scripts/` |
 | `resultados/` | salidas regenerables (reportes de FastQC) | `resultados/fastqc/` |
@@ -196,7 +196,7 @@ Se accedió por medio de la página web de NCBI y por línea de comandos en Bash
   - `SAMN35016133` — Saha-CATH7 (`DFT1-1426-SahaCATH7-1, -2, -3`)
 
 | BioSample | SRA Experiment | SRA Run | Tratamiento / Réplica | Tipo de secuenciación | Paired / Single |
-|------------|------------|------------|------------|------------|------------|
+|----|----|----|----|----|----|
 | `SAMN35016129` | `SRX20496845` | `SRR24718770` | Saha-CATH3 (réplica 1) | RNA-Seq (mRNA) | Paired-end |
 | `SAMN35016128` | `SRX20496844` | `SRR24718771` | Saha-CATH2 (réplica 3) | RNA-Seq (mRNA) | Paired-end |
 | `SAMN35016128` | `SRX20496843` | `SRR24718772` | Saha-CATH2 (réplica 2) | RNA-Seq (mRNA) | Paired-end |
@@ -656,6 +656,13 @@ Los siguientes pasos serían: (1) procesar las corridas restantes del BioProject
 - La limpieza con Trimmomatic conservó entre `94.43%` y `95.28%` de los pares de lecturas (`50–100` pb), y la calidad medida con SeqKit y FastQC mostró valores `Q30` entre `94.68%` y `96.48%`, baja proporción de bases `N`, ausencia de adaptadores residuales y los sesgos esperados en datos de RNA-Seq (*Per base sequence content*, *Sequence Duplication Levels*, *Kmer Content* y *Sequence Length Distribution*), además de una discrepancia de longitud secuencia-calidad en `SRR24718773_2.fastq`.
 - La pregunta sobre el efecto citotóxico de las catelicidinas sigue sin responderse: no se cuantificó expresión génica ni se realizó análisis diferencial con réplicas suficientes por condición.
 - El siguiente paso es completar las corridas restantes, cuantificar la expresión génica y comparar cada tratamiento frente al control con las tres réplicas.
+
+### Aplicación de los conceptos vistos en clase
+
+Este proyecto articula contenidos centrales del curso, en particular la **Unidad 2** (manejo de secuencias con el Dr. Wilbert) y la **Unidad 5** (elaboración de gráficas en R con la Dra. Hayde), junto con la organización reproducible del flujo de trabajo:
+
+- **Unidad 2 — Manejo de secuencias (Dr. Wilbert):** se aplicaron los fundamentos de obtención de datos de `PRJNA970848` desde NCBI, el manejo de archivos de secuencias (`FASTQ`) en entorno Linux/Slurm (`prefetch`, `fasterq-dump`), la inspección de estadísticas de secuencias (`SeqKit stats`), el filtrado y limpieza de lecturas pareadas (`Trimmomatic (PE)`) y la revisión de calidad post-limpieza (`FastQC` y `SeqKit stats`), cuidando la retención de lecturas útiles (94.4%–95.3%), los valores `Q30` (94.7%–96.5%), la revisión puntual en `SRR24718773` y la variación en el porcentaje `GC` (`SRR24718785` \~52.4% frente a \~48.5% en el resto) antes de pasar a análisis sobre la referencia `mSarHar1.11`.
+- **Unidad 5 — Gráficas en R (Dra. Hayde):** se retomaron los criterios para construir visualizaciones claras y comparativas en R (`tidyverse` y `ggplot2`) a partir de las métricas de calidad y composición obtenidas, integrándolas con la documentación en Quarto (`reporte.qmd`) y el control de versiones en Git/GitHub.
 
 ### Referencias y trazabilidad de sesión
 
